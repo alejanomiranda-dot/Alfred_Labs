@@ -690,9 +690,9 @@ $('account').onclick=async()=>{
 const printer=createPrint({dialog:$('printDialog'),toast,app:{model:()=>S.model,params:()=>S.params,review:()=>S.review,settings:()=>S.settings,setSettings:s=>{S.settings=s;renderPieceStatus();},api:()=>S.api,capture:()=>viewer.capture(),colors:()=>S.model?partsOf(S.model,S.params).filter(p=>p.mesh.triangles.length).map(p=>p.color):[]}});
 $('printOpen').onclick=()=>{if(!S.model){toast('Todavía no hay una pieza para imprimir.');return;}printer.open();};
 
-// Pieza de ejemplo sin IA, para ver cómo funciona.
+// Pieza de ejemplo sin IA, para ver cómo funciona. Pide la cuenta igual: se compila en una máquina de Vercel.
 $('tryExample').onclick=async()=>{
- if(S.busy)return;const epoch=S.epoch;S.controller=new AbortController();
+ if(S.busy||!(await aiAccess())||S.busy)return;const epoch=S.epoch;S.controller=new AbortController();
  addMessage('assistant','Te muestro una pieza de ejemplo: un árbol con dos nombres y un corazón. Después podés pedirme la tuya.');setBusy(true,'Preparando el ejemplo…');
  try{await forgeFlow('example','',epoch);}catch(e){if(!(e instanceof Stale))addMessage('assistant',e.message);}finally{if(epoch===S.epoch)setBusy(false);}
 };

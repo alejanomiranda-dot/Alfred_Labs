@@ -77,18 +77,19 @@ test('AI_ALLOWED_EMAILS deja usar la IA solo a esos correos',async()=>{
  const beto=await call(h,{headers:auth('tok-beto')});assert.equal(beto.status,403);assert.match(beto.data.error,/no tiene acceso/);
 });
 
-test('Forge en producción: generar pide cuenta; la pieza de ejemplo sigue abierta con su propio límite',async()=>{
+test('Forge en producción: generar, recompilar y la pieza de ejemplo piden cuenta',async()=>{
  const google=fakeGoogle();let runs=0;
  const h=createForgeHandler({env:production,fetcher:google.fetcher,run:async()=>{runs++;return {ok:true};}});
  assert.equal((await call(h,{method:'GET'})).data.needsLogin,true);
  assert.equal((await call(h,{body:{action:'generate',prompt:'gato'}})).status,401);
  assert.equal((await call(h,{body:{action:'compile',scad:'cube(1);'}})).status,401);
+ assert.equal((await call(h,{body:{action:'example'}})).status,401);
  assert.equal(runs,0);
- for(let i=0;i<5;i++)assert.equal((await call(h,{body:{action:'example'}})).status,200);
- assert.equal((await call(h,{body:{action:'example'}})).status,429);
+ for(let i=0;i<forgeLimits.example.perHour;i++)assert.equal((await call(h,{headers:auth('tok-beto'),body:{action:'example'}})).status,200);
+ assert.equal((await call(h,{headers:auth('tok-beto'),body:{action:'example'}})).status,429);
  for(let i=0;i<forgeLimits.generate.perHour;i++)assert.equal((await call(h,{headers:{...auth('tok-ana'),'x-real-ip':'4.4.4.'+i},body:{action:'generate',prompt:'gato'}})).status,200);
  assert.equal((await call(h,{headers:{...auth('tok-ana'),'x-real-ip':'5.5.5.5'},body:{action:'generate',prompt:'gato'}})).status,429);
- assert.equal(runs,5+forgeLimits.generate.perHour);
+ assert.equal(runs,forgeLimits.example.perHour+forgeLimits.generate.perHour);
 });
 
 test('verifyAccount y el limitador: casos de borde',async()=>{

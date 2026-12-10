@@ -2,13 +2,14 @@ import {remoteForgeStatus,runRemoteForge} from '../server/forge-remote.js';
 import {verifyAccount,loginRequired} from '../server/account.js';
 import {createLimiter,limitMessage} from '../server/usage-limit.js';
 export const config={maxDuration:300};
-// Generar y recompilar piden la cuenta de Google (server/account.js). La pieza de ejemplo no usa IA y sigue
-// abierta para ver cómo funciona Alfred sin entrar, con un límite por IP más bajo.
+// Todo pedido a Forge pide la cuenta de Google (server/account.js), también la pieza de ejemplo: no usa IA,
+// pero cada una enciende una máquina de Vercel Sandbox.
 export const forgeLimits={
  generate:{perHour:10,perDay:30,what:'piezas del generador avanzado'},
- compile:{perHour:20,perDay:60,what:'recompilaciones'}
+ compile:{perHour:20,perDay:60,what:'recompilaciones'},
+ example:{perHour:5,perDay:20,what:'piezas de ejemplo'}
 };
-const perIp={perHour:20},examplePerIp={perHour:5,perDay:20};
+const perIp={perHour:20};
 
 export function createForgeHandler({env=process.env,run=runRemoteForge,now=Date.now,fetcher=fetch}={}){
  let active=0;const limits=createLimiter();
@@ -25,21 +26,14 @@ export function createForgeHandler({env=process.env,run=runRemoteForge,now=Date.
   if(req.headers['content-type']?.split(';')[0].trim()!=='application/json')return send(415,{error:'Se requiere JSON.'});
   let body;try{body=typeof req.body==='string'?JSON.parse(req.body):req.body;}catch{return send(400,{error:'JSON inválido.'});}
   if(!body||Buffer.byteLength(JSON.stringify(body))>100000)return send(413,{error:'Pedido demasiado grande.'});
-  const example=body.action==='example';
-  let key=null;
-  if(example){
-   const over=limits.take('ejemplo:'+ip,examplePerIp,time);
-   if(over)return send(429,{error:limitMessage('piezas de ejemplo',over),code:'limit'});
-  }else{
-   let account;
-   try{account=await verifyAccount(req,env,{fetcher,now:time});}
-   catch(e){return send(e.status||401,{error:e.message,code:e.code||'login'});}
-   const rule=forgeLimits[body.action]||forgeLimits.generate;key=(account?'cuenta:'+account.id:'ip:'+ip)+':'+(forgeLimits[body.action]?body.action:'generate');
-   const over=limits.take(key,rule,time);
-   if(over)return send(429,{error:limitMessage(rule.what,over),code:'limit'});
-  }
-  if(limits.take('ip:'+ip,perIp,time)){if(key)limits.undo(key,time);return send(429,{error:'Se alcanzó el límite de 20 pedidos por hora. Probá más tarde.',code:'limit'});}
-  if(active>=1){if(key)limits.undo(key,time);limits.undo('ip:'+ip,time);return send(429,{error:'Forge está ocupado. Intentá en unos segundos.'});}
+  let account;
+  try{account=await verifyAccount(req,env,{fetcher,now:time});}
+  catch(e){return send(e.status||401,{error:e.message,code:e.code||'login'});}
+  const action=Object.hasOwn(forgeLimits,body.action)?body.action:'generate',rule=forgeLimits[action];
+  const key=(account?'cuenta:'+account.id:'ip:'+ip)+':'+action,over=limits.take(key,rule,time);
+  if(over)return send(429,{error:limitMessage(rule.what,over),code:'limit'});
+  if(limits.take('ip:'+ip,perIp,time)){limits.undo(key,time);return send(429,{error:'Se alcanzó el límite de 20 pedidos por hora. Probá más tarde.',code:'limit'});}
+  if(active>=1){limits.undo(key,time);limits.undo('ip:'+ip,time);return send(429,{error:'Forge está ocupado. Intentá en unos segundos.'});}
   active++;const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),290000);res.on?.('close',()=>{if(!res.writableEnded)controller.abort();});
   try{return send(200,await run(body,{env,signal:controller.signal}));}
