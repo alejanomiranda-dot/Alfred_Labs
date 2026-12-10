@@ -29,14 +29,14 @@ code{font-size:.9em;background:var(--line);padding:1px 5px;border-radius:4px;ove
 <header><a href="./"><svg viewBox="0 0 40 44" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m20 2 17 10v20L20 42 3 32V12Z"/><path d="m3 12 17 10 17-10M20 22v20"/></svg>Alfred Labs</a></header>
 
 <h1>Privacidad</h1>
-<p class="muted">Última actualización: 9 de noviembre de 2026</p>
+<p class="muted">Última actualización: 9 de diciembre de 2026</p>
 
 <div class="card">
 <p><strong>En pocas palabras:</strong> tus diseños se guardan en tu navegador y, si entrás con Google, también en tu propio Google Drive. Alfred no tiene una base de datos con tus diseños ni con tus datos de Google, y no los comparte ni los vende.</p>
 </div>
 
 <h2>Sin cuenta</h2>
-<p>Podés usar Alfred sin entrar con ninguna cuenta. Tus diseños, sus versiones y tus ajustes (por ejemplo, el tema claro u oscuro) quedan guardados solamente en el navegador de tu computadora. Si borrás los datos del sitio en el navegador, se borran.</p>
+<p>Podés usar Alfred sin entrar con ninguna cuenta para abrir proyectos, importar archivos, y armar llaveros con logo y QR. Para usar el asistente con inteligencia artificial, el generador avanzado o la pieza de ejemplo hay que entrar con Google (ver más abajo). Tus diseños, sus versiones y tus ajustes (por ejemplo, el tema claro u oscuro) quedan guardados solamente en el navegador de tu computadora. Si borrás los datos del sitio en el navegador, se borran.</p>
 
 <h2>Si entrás con Google</h2>
 <p>Al tocar «Entrar», Google te pide permiso para que Alfred use:</p>
@@ -44,13 +44,14 @@ code{font-size:.9em;background:var(--line);padding:1px 5px;border-radius:4px;ove
 <li><strong>Tu nombre, tu correo y el identificador de tu cuenta de Google</strong>, para mostrar con qué cuenta entraste y saber qué diseños son tuyos en cada computadora.</li>
 <li><strong>Una carpeta oculta de Alfred en tu Google Drive</strong> (permiso <code>drive.appdata</code>). Ahí se guarda una copia de cada diseño y su miniatura, para que los veas desde cualquier computadora. Esa carpeta no aparece entre tus archivos. Con este permiso, Alfred no puede ver, leer ni cambiar ningún otro archivo de tu Drive.</li>
 </ul>
-<p>Todo esto pasa directamente entre tu navegador y Google. Tus datos de Google y tus diseños no pasan por los servidores de Alfred ni se guardan en ellos. El permiso que da Google dura una hora y se guarda en tu navegador mientras tanto. Los diseños ocupan espacio de tu cuenta de Google.</p>
+<p>La copia de tus diseños pasa directamente entre tu navegador y Google: tus diseños no pasan por los servidores de Alfred ni se guardan en ellos. El permiso que da Google dura una hora y se guarda en tu navegador mientras tanto. Los diseños ocupan espacio de tu cuenta de Google.</p>
 
 <h2>Uso limitado de los datos de Google</h2>
-<p>El uso que hace Alfred de la información recibida de las APIs de Google cumple la <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Datos del Usuario de los Servicios de las APIs de Google</a>, incluidos los requisitos de uso limitado. En particular, Alfred usa esos datos solo para guardar y mostrar tus diseños; no los transfiere a terceros, no los usa para publicidad y no los usa para entrenar modelos de inteligencia artificial.</p>
+<p>El uso que hace Alfred de la información recibida de las APIs de Google cumple la <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Datos del Usuario de los Servicios de las APIs de Google</a>, incluidos los requisitos de uso limitado. En particular, Alfred usa esos datos solo para guardar y mostrar tus diseños y para controlar cuánto se usa el asistente con tu cuenta; no los transfiere a terceros, no los usa para publicidad y no los usa para entrenar modelos de inteligencia artificial.</p>
 
 <h2>El asistente con inteligencia artificial</h2>
-<p>Cuando le escribís al asistente, o le pedís una figura o un relieve, Alfred envía tu mensaje, las imágenes que adjuntes y los datos del diseño actual a sus servidores y de ahí a OpenAI, que genera la respuesta. Alfred no guarda una copia de esos pedidos. OpenAI no usa los datos recibidos por su API para entrenar sus modelos y puede conservarlos por un tiempo limitado según <a href="https://openai.com/policies/privacy-policy">su propia política</a>. No incluyas datos personales que no quieras compartir. Tus datos de Google nunca se envían al asistente.</p>
+<p>Cuando le escribís al asistente, o le pedís una figura o un relieve, Alfred envía tu mensaje, las imágenes que adjuntes y los datos del diseño actual a sus servidores y de ahí a OpenAI, que genera la respuesta. Alfred no guarda una copia de esos pedidos. OpenAI no usa los datos recibidos por su API para entrenar sus modelos y puede conservarlos por un tiempo limitado según <a href="https://openai.com/policies/privacy-policy">su propia política</a>. No incluyas datos personales que no quieras compartir.</p>
+<p>El asistente solo funciona con la sesión de Google abierta, para evitar que alguien use la inteligencia artificial de Alfred sin límite. Con cada pedido, tu navegador manda a los servidores de Alfred el permiso de Google, y Alfred le pregunta a Google con qué cuenta se emitió. Alfred usa solo el identificador de esa cuenta (y el correo, si se configuró una lista de cuentas habilitadas) para contar cuántos pedidos hiciste en la última hora y en el día; ese conteo vive en la memoria del servidor y se borra solo. Alfred no guarda el permiso, no lo usa para entrar a tu Drive desde el servidor y no envía tus datos de Google a OpenAI.</p>
 
 <h2>Dónde funciona</h2>
 <p>El sitio está alojado en Vercel, que procesa datos técnicos de cada visita (como la dirección IP) para entregar la página. Alfred no usa cookies de publicidad ni herramientas de analítica.</p>

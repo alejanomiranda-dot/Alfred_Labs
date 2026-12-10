@@ -78,6 +78,17 @@ async function ensureToken(interactive){
  return account.token;
 }
 
+// Permiso vigente para los pedidos a la IA de Alfred, sin abrir ninguna ventana; null si no hay.
+// El servidor solo lo usa para preguntarle a Google qué cuenta es (server/account.js).
+export const aiToken=()=>validToken();
+// Desde un clic o un Enter: entra con Google, o renueva el permiso vencido, para poder usar la IA.
+export async function ensureAiToken(){
+ if(validToken())return validToken();
+ if(account)return ensureToken(true);
+ await signIn();
+ return validToken();
+}
+
 export async function signIn(){
  const r=await requestToken('select_account'),info=await profile(r.access_token);
  const previous=account?.id;

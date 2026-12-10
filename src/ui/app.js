@@ -10,7 +10,7 @@ import {stlBytes,threeMfBytes} from '../export.js';
 import {revisionName} from '../handoff.js';
 import {loadSettings,money,rememberFromPrompt} from '../settings.js';
 import {saveVersion,listProjects,deleteProject,countProjects,migrateLegacy,pruneProject} from '../library.js';
-import {cloudConfigured,currentUser,onAccountChange,accountName,preloadGoogle,signIn,signOut,syncLibrary,pushVersion,removeFromCloud,versionParams} from '../cloud.js';
+import {cloudConfigured,currentUser,onAccountChange,accountName,preloadGoogle,signIn,signOut,syncLibrary,pushVersion,removeFromCloud,versionParams,aiToken,ensureAiToken} from '../cloud.js';
 import {thumbnail} from '../studio-output.js';
 import {readMeshFile} from '../mesh-import.js';
 import {prepareImport,describeImport} from '../solid-program.js';
@@ -202,24 +202,44 @@ function setBusy(on,text='Alfred está pensando…'){
 }
 const recentHistory=()=>S.conversation.filter(m=>m.role==='user'||m.role==='assistant').slice(-12).map(m=>({role:m.role,content:m.content.slice(0,1600)}));
 
+// La IA y Forge piden la cuenta de Google (salvo en el taller local y en las vistas previas): el permiso viaja
+// en cada pedido y el servidor lo comprueba con Google.
 async function post(url,body,timeout=200000){
  const signal=AbortSignal.any([S.controller.signal,AbortSignal.timeout(timeout)]);
- const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
+ const token=aiToken(),headers={'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})};
+ const r=await fetch(url,{method:'POST',headers,body:JSON.stringify(body),signal});
  if(!(r.headers.get('content-type')||'').includes('application/json'))throw Error('El servidor no respondió. Probá de nuevo en unos segundos.');
- const data=await r.json();if(!r.ok)throw Error(data.error||'No se pudo completar el pedido.');return data;
+ const data=await r.json();
+ if(r.status===401&&data.code==='login')S.needsLogin=true;
+ if(!r.ok)throw Error(data.error||'No se pudo completar el pedido.');return data;
+}
+// true si se puede usar la IA. Se llama dentro del clic o del Enter, porque solo ahí el navegador deja abrir la
+// ventana de Google para entrar o renovar el permiso vencido (dura una hora).
+async function aiAccess(){
+ if(!S.needsLogin||aiToken())return true;
+ if(!cloudConfigured){addMessage('assistant','Para usar la IA hay que entrar con Google, pero el acceso con Google no está configurado en este sitio.');return false;}
+ const before=currentUser()?.id;
+ try{await ensureAiToken();}
+ catch(e){addMessage('assistant','Para que Alfred diseñe con inteligencia artificial, entrá con tu cuenta de Google. '+e.message);return false;}
+ if(currentUser()?.id!==before){renderAccount();toast('Entraste como '+(currentUser().email||accountName())+'. Sincronizando tus diseños…');syncNow();}
+ return Boolean(aiToken());
 }
 
 async function send(text){
  const prompt=(text??$('prompt').value).trim();if(!prompt||S.busy)return;
+ const attachments=S.attachments;
+ // Cambios de color del llavero actual («el nombre en negro»): se resuelven acá, sin rearmarlo ni consultar a la IA.
+ const recolor=!attachments.length&&hasPiece()&&S.params.kind==='keychain'?planKeychainColorChange(S.params,prompt):null;
+ const wantsKeychain=!recolor&&(isTwoSidedKeychain(prompt)||(S.pendingIntent==='keychain'&&(attachments.length||findUrl(prompt))));
+ // Sin cuenta, el mensaje y los adjuntos quedan como estaban para enviarlos después de entrar.
+ if(!recolor&&!wantsKeychain&&!(await aiAccess()))return;
+ if(S.busy)return;
  rememberFromPrompt(S.settings,prompt);
- const attachments=S.attachments;$('prompt').value='';autosize();clearAttachments();
+ $('prompt').value='';autosize();clearAttachments();
  addMessage('user',prompt,attachments.length?{images:attachments.map(a=>({src:a.preview,name:a.name}))}:{});
  const epoch=S.epoch;S.controller=new AbortController();setBusy(true);
  try{
-  // Cambios de color del llavero actual («el nombre en negro»): se resuelven acá, sin rearmarlo ni consultar a la IA.
-  const recolor=!attachments.length&&hasPiece()&&S.params.kind==='keychain'?planKeychainColorChange(S.params,prompt):null;
   if(recolor){keychainColorChange(recolor);return;}
-  const wantsKeychain=isTwoSidedKeychain(prompt)||(S.pendingIntent==='keychain'&&(attachments.length||findUrl(prompt)));
   if(!wantsKeychain)S.pendingIntent=null;
   if(wantsKeychain)await keychainFlow(prompt,attachments,epoch);
   else await assistantFlow(prompt,attachments,epoch);
@@ -470,6 +490,7 @@ async function polishShape(prompt,epoch,regenerate){
 }
 async function forgeVersion(id){
  const archive=S.params.forge,revision=archive?.revisions.find(r=>r.id===id);if(!revision||S.busy)return;
+ if(!revision.sculpt&&!(await aiAccess()))return;
  const epoch=S.epoch;S.controller=new AbortController();
  const before=S.params;S.params={...S.params,forge:{...archive,selected:id}};
  try{await (revision.sculpt?sculptFlow('compile','',epoch):forgeFlow('compile','',epoch,revision.scad));}catch(e){if(!(e instanceof Stale)){S.params=before;toast(e.message);}}finally{if(epoch===S.epoch)setBusy(false);}
@@ -669,9 +690,9 @@ $('account').onclick=async()=>{
 const printer=createPrint({dialog:$('printDialog'),toast,app:{model:()=>S.model,params:()=>S.params,review:()=>S.review,settings:()=>S.settings,setSettings:s=>{S.settings=s;renderPieceStatus();},api:()=>S.api,capture:()=>viewer.capture(),colors:()=>S.model?partsOf(S.model,S.params).filter(p=>p.mesh.triangles.length).map(p=>p.color):[]}});
 $('printOpen').onclick=()=>{if(!S.model){toast('Todavía no hay una pieza para imprimir.');return;}printer.open();};
 
-// Pieza de ejemplo sin IA, para ver cómo funciona.
+// Pieza de ejemplo sin IA, para ver cómo funciona. Pide la cuenta igual: se compila en una máquina de Vercel.
 $('tryExample').onclick=async()=>{
- if(S.busy)return;const epoch=S.epoch;S.controller=new AbortController();
+ if(S.busy||!(await aiAccess())||S.busy)return;const epoch=S.epoch;S.controller=new AbortController();
  addMessage('assistant','Te muestro una pieza de ejemplo: un árbol con dos nombres y un corazón. Después podés pedirme la tuya.');setBusy(true,'Preparando el ejemplo…');
  try{await forgeFlow('example','',epoch);}catch(e){if(!(e instanceof Stale))addMessage('assistant',e.message);}finally{if(epoch===S.epoch)setBusy(false);}
 };
@@ -683,7 +704,7 @@ onAccountChange(()=>{renderAccount();updateCount();});
 migrateLegacy().catch(()=>0).then(updateCount).then(()=>syncNow({quiet:true}));
 // Al volver a esta pestaña se traen los cambios hechos en otra computadora.
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastSync>60000)syncNow({quiet:true});});
-if(!S.assistantReady)fetch('/api/assistant').then(r=>r.ok?r.json():null).then(s=>{S.assistantReady=s?.enabled===true;}).catch(()=>{});
+if(!S.assistantReady)fetch('/api/assistant').then(r=>r.ok?r.json():null).then(s=>{S.assistantReady=s?.enabled===true;S.needsLogin=s?.needsLogin===true;}).catch(()=>{});
 try{S.api=await Module({locateFile:p=>p.endsWith('.wasm')?wasmUrl:p});S.api.setup();refresh();}
 catch(e){console.error(e);toast('No se pudo iniciar el motor 3D. Recargá la página.');}
 window.addEventListener('beforeunload',e=>{if(S.dirty&&hasPiece()){e.preventDefault();e.returnValue='';}});
