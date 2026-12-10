@@ -28,7 +28,9 @@ Se configura una sola vez. Lo único que necesita Alfred es el **ID de cliente**
 - **En Vercel**: variable `VITE_GOOGLE_CLIENT_ID` con ese valor, en Production y Preview, y volver a publicar. El ID de cliente es público: se puede compartir sin riesgo.
 - **En esta computadora**: la misma línea en `.env.local` (`VITE_GOOGLE_CLIENT_ID=...`) y reiniciar el taller.
 
-Sin esa variable, el botón «Entrar» no aparece y Alfred guarda solo en el navegador, como antes.
+Sin esa variable, el botón «Entrar» no aparece y Alfred guarda solo en el navegador.
+
+**La IA depende de esta cuenta.** En producción el asistente, las imágenes y el generador avanzado piden entrar con Google, y el servidor lee el mismo ID de cliente (`VITE_GOOGLE_CLIENT_ID`, o `GOOGLE_CLIENT_ID`). Si falta en Vercel, la IA responde que el acceso no está configurado. Mientras la app de Google esté «en prueba», solo las cuentas de la lista de usuarios de prueba pueden entrar y, por lo tanto, usar la IA. Para abrirla a cualquiera, publicala (paso 5); para limitarla igual a algunas cuentas, usá `AI_ALLOWED_EMAILS` en Vercel.
 
 ## Cómo se comporta
 
